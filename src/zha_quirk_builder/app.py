@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -43,6 +44,7 @@ from zha_quirk_builder.model import (
     ENTITY_KINDS,
     ZIGPY_TYPES,
     AttributeSpec,
+    ClusterSpec,
     QuirkProject,
     efekta_sample,
 )
@@ -55,6 +57,7 @@ from zha_quirk_builder.profiles import (
 from zha_quirk_builder.validator import (
     ValidationIssue,
     installed_profile,
+    validate_cluster_spec,
     validate_import,
     validate_project,
 )
@@ -194,6 +197,95 @@ def parse_enum_values(value: str) -> dict[str, int]:
     return values
 
 
+def cluster_selector(cluster_id: int) -> QComboBox:
+    selector = QComboBox()
+    selector.setEditable(True)
+    selector.setInsertPolicy(QComboBox.NoInsert)
+    for candidate_id, name in standard_cluster_choices():
+        selector.addItem(f"0x{candidate_id:04X} — {name}", candidate_id)
+    index = selector.findData(cluster_id)
+    if index >= 0:
+        selector.setCurrentIndex(index)
+    else:
+        selector.setCurrentText(f"0x{cluster_id:04X}")
+    return selector
+
+
+class ClusterDialog(QDialog):
+    def __init__(self, parent: QWidget, cluster: ClusterSpec | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Standard cluster")
+        self.setMinimumWidth(520)
+        source = cluster or ClusterSpec(cluster_id=0x0006)
+        layout = QVBoxLayout(self)
+        help_text = QLabel(
+            "Use standard clusters for native ZHA controls such as OnOff (on/off commands). "
+            "Add a missing cluster, or replace an existing one with the standard implementation. "
+            "The endpoint must already exist on the device."
+        )
+        help_text.setWordWrap(True)
+        layout.addWidget(help_text)
+        form = QFormLayout()
+        self.cluster_id = cluster_selector(source.cluster_id)
+        self.endpoint_id = QSpinBox()
+        self.endpoint_id.setRange(1, 240)
+        self.endpoint_id.setValue(source.endpoint_id)
+        self.cluster_type = QComboBox()
+        self.cluster_type.addItem("Input (server)", "server")
+        self.cluster_type.addItem("Output (client)", "client")
+        self.cluster_type.setCurrentIndex(self.cluster_type.findData(source.cluster_type))
+        self.action = QComboBox()
+        self.action.addItem("Add missing cluster", "add")
+        self.action.addItem("Replace existing cluster", "replace")
+        self.action.setCurrentIndex(self.action.findData(source.action))
+        self.skip_reporting = QCheckBox("Skip Configure Reporting for this cluster only")
+        self.skip_reporting.setChecked(source.skip_reporting)
+        self.skip_reporting.setToolTip(
+            "Do not send Configure Reporting to this endpoint's selected cluster. "
+            "Reads, on/off commands, and all other clusters remain unchanged."
+        )
+        self.skip_binding = QCheckBox("Skip binding for this cluster only")
+        self.skip_binding.setChecked(source.skip_binding)
+        self.skip_binding.setToolTip(
+            "Do not bind this endpoint's selected cluster to the coordinator. "
+            "Enable both skip options to prevent binding and Configure Reporting. "
+            "Reads, on/off commands, and all other clusters remain unchanged."
+        )
+        form.addRow("Cluster", self.cluster_id)
+        form.addRow("Endpoint", self.endpoint_id)
+        form.addRow("Direction", self.cluster_type)
+        form.addRow("Operation", self.action)
+        form.addRow("Binding", self.skip_binding)
+        form.addRow("Reporting", self.skip_reporting)
+        layout.addLayout(form)
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel | QDialogButtonBox.Save)
+        buttons.rejected.connect(self.reject)
+        buttons.accepted.connect(self._accept_if_valid)
+        layout.addWidget(buttons)
+
+    def value(self) -> ClusterSpec:
+        cluster = ClusterSpec(
+            cluster_id=parse_cluster_id(self.cluster_id.currentText()),
+            endpoint_id=self.endpoint_id.value(),
+            cluster_type=self.cluster_type.currentData(),
+            action=self.action.currentData(),
+            skip_reporting=self.skip_reporting.isChecked(),
+            skip_binding=self.skip_binding.isChecked(),
+        )
+        issues = validate_cluster_spec(cluster)
+        if issues:
+            raise ValueError("\n".join(issue.message for issue in issues))
+        return cluster
+
+    def _accept_if_valid(self) -> None:
+        try:
+            self.value()
+        except ValueError as error:
+            QMessageBox.warning(self, "Invalid cluster", str(error))
+            return
+        self.accept()
+
+
 class AttributeDialog(QDialog):
     def __init__(self, parent: QWidget, attribute: AttributeSpec | None = None) -> None:
         super().__init__(parent)
@@ -216,6 +308,12 @@ class AttributeDialog(QDialog):
         heading = QLabel("MAP ZIGBEE ATTRIBUTE")
         heading.setObjectName("eyebrow")
         layout.addWidget(heading)
+        help_text = QLabel(
+            "For native OnOff control, use the Standard clusters tab. "
+            "Attribute switches write attributes directly; zigpy names use on_off, not onOff."
+        )
+        help_text.setWordWrap(True)
+        layout.addWidget(help_text)
 
         scroll_area = QScrollArea()
         scroll_area.setObjectName("attributeScrollArea")
@@ -230,25 +328,7 @@ class AttributeDialog(QDialog):
         layout.addWidget(scroll_area)
 
         self.name = QLineEdit(source.name)
-        self.cluster_id = QComboBox()
-        self.cluster_id.setEditable(True)
-        self.cluster_id.setInsertPolicy(QComboBox.NoInsert)
-        self.cluster_id.addItems(
-            f"0x{cluster_id:04X} — {name}" for cluster_id, name in standard_cluster_choices()
-        )
-        cluster_prefix = f"0x{source.cluster_id:04X}"
-        cluster_index = next(
-            (
-                index
-                for index in range(self.cluster_id.count())
-                if self.cluster_id.itemText(index).startswith(cluster_prefix)
-            ),
-            -1,
-        )
-        if cluster_index >= 0:
-            self.cluster_id.setCurrentIndex(cluster_index)
-        else:
-            self.cluster_id.setCurrentText(cluster_prefix)
+        self.cluster_id = cluster_selector(source.cluster_id)
         self.attribute_id = QLineEdit(f"0x{source.attribute_id:04X}")
         self.endpoint_id = QSpinBox()
         self.endpoint_id.setRange(1, 240)
@@ -466,6 +546,15 @@ class MainWindow(QMainWindow):
         sample_row.addWidget(import_button)
         layout.addLayout(sample_row)
 
+        tabs = QTabWidget()
+        tabs.addTab(self._build_attribute_editor(), "Attribute mappings")
+        tabs.addTab(self._build_cluster_editor(), "Standard clusters")
+        layout.addWidget(tabs, 1)
+        return container
+
+    def _build_attribute_editor(self) -> QWidget:
+        container = QWidget()
+        layout = QVBoxLayout(container)
         mapping_label = QLabel("ATTRIBUTE MAPPINGS")
         mapping_label.setObjectName("eyebrow")
         layout.addWidget(mapping_label)
@@ -508,6 +597,43 @@ class MainWindow(QMainWindow):
         attribute_buttons.addWidget(remove_button)
         attribute_buttons.addStretch()
         layout.addLayout(attribute_buttons)
+        return container
+
+    def _build_cluster_editor(self) -> QWidget:
+        container = QWidget()
+        layout = QVBoxLayout(container)
+        help_text = QLabel(
+            "Standard clusters enable native ZHA entities without custom attributes. "
+            "For OnOff, select 0x0006, Input (server), and the device's endpoint. "
+            "To skip its setup, replace the cluster and enable Skip binding and Skip Configure Reporting."
+        )
+        help_text.setWordWrap(True)
+        layout.addWidget(help_text)
+        self.cluster_table = QTableWidget(0, 6)
+        self.cluster_table.setHorizontalHeaderLabels(
+            ("Cluster", "Endpoint", "Direction", "Operation", "Reporting", "Binding")
+        )
+        self.cluster_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.cluster_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.cluster_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.cluster_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.cluster_table.setAlternatingRowColors(True)
+        self.cluster_table.doubleClicked.connect(self._edit_cluster)
+        layout.addWidget(self.cluster_table, 1)
+        buttons = QHBoxLayout()
+        add_button = QPushButton("+ Add cluster")
+        add_button.setObjectName("primary")
+        add_button.clicked.connect(self._add_cluster)
+        edit_button = QPushButton("Edit")
+        edit_button.clicked.connect(self._edit_cluster)
+        remove_button = QPushButton("Remove")
+        remove_button.setObjectName("danger")
+        remove_button.clicked.connect(self._remove_cluster)
+        buttons.addWidget(add_button)
+        buttons.addWidget(edit_button)
+        buttons.addWidget(remove_button)
+        buttons.addStretch()
+        layout.addLayout(buttons)
         return container
 
     def _build_preview(self) -> QWidget:
@@ -570,6 +696,7 @@ class MainWindow(QMainWindow):
             friendly_manufacturer=self.friendly_manufacturer.text().strip(),
             friendly_model=self.friendly_model.text().strip(),
             attributes=list(self.project.attributes),
+            clusters=list(self.project.clusters),
         )
 
     def _load_project(self, project: QuirkProject) -> None:
@@ -579,6 +706,55 @@ class MainWindow(QMainWindow):
         self.friendly_manufacturer.setText(project.friendly_manufacturer)
         self.friendly_model.setText(project.friendly_model)
         self._refresh_table()
+        self._refresh_cluster_table()
+        self._generate()
+
+    def _refresh_cluster_table(self) -> None:
+        self.cluster_table.setRowCount(len(self.project.clusters))
+        cluster_names = dict(standard_cluster_choices())
+        for row, cluster in enumerate(self.project.clusters):
+            name = cluster_names.get(cluster.cluster_id, "Unknown")
+            values = (
+                f"0x{cluster.cluster_id:04X} — {name}",
+                str(cluster.endpoint_id),
+                "Input" if cluster.cluster_type == "server" else "Output",
+                "Add" if cluster.action == "add" else "Replace",
+                "Skip setup" if cluster.skip_reporting else "Default",
+                "Skip" if cluster.skip_binding else "Default",
+            )
+            for column, value in enumerate(values):
+                self.cluster_table.setItem(row, column, QTableWidgetItem(value))
+
+    def _selected_cluster_row(self) -> int | None:
+        rows = self.cluster_table.selectionModel().selectedRows()
+        return rows[0].row() if rows else None
+
+    def _add_cluster(self) -> None:
+        dialog = ClusterDialog(self)
+        if dialog.exec() == QDialog.Accepted:
+            self.project.clusters.append(dialog.value())
+            self._refresh_cluster_table()
+            self._generate()
+
+    def _edit_cluster(self) -> None:
+        row = self._selected_cluster_row()
+        if row is None:
+            QMessageBox.information(self, "Edit cluster", "Select a standard cluster first.")
+            return
+        dialog = ClusterDialog(self, self.project.clusters[row])
+        if dialog.exec() == QDialog.Accepted:
+            self.project.clusters[row] = dialog.value()
+            self._refresh_cluster_table()
+            self.cluster_table.selectRow(row)
+            self._generate()
+
+    def _remove_cluster(self) -> None:
+        row = self._selected_cluster_row()
+        if row is None:
+            QMessageBox.information(self, "Remove cluster", "Select a standard cluster first.")
+            return
+        del self.project.clusters[row]
+        self._refresh_cluster_table()
         self._generate()
 
     def _refresh_table(self) -> None:
@@ -659,7 +835,7 @@ class MainWindow(QMainWindow):
             self.result.setText("STRUCTURE OK · Ready for upstream import validation.")
         self.code.setPlainText(
             generate_quirk(project)
-            if project.attributes and not any(issue.severity == "error" for issue in issues)
+            if not any(issue.severity == "error" for issue in issues)
             else ""
         )
         profile = installed_profile()

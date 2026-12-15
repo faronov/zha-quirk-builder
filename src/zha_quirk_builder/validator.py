@@ -26,7 +26,7 @@ from zha_quirk_builder.generator import (
     reserved_enum_names,
     standard_cluster_class,
 )
-from zha_quirk_builder.model import ENTITY_KINDS, ZIGPY_TYPES, QuirkProject
+from zha_quirk_builder.model import ENTITY_KINDS, ZIGPY_TYPES, ClusterSpec, QuirkProject
 
 ENUM_DATA_TYPES = {
     "bitmap8": (0, 0xFF),
@@ -54,6 +54,21 @@ class ValidationIssue:
     message: str
 
 
+def validate_cluster_spec(cluster: ClusterSpec) -> list[ValidationIssue]:
+    issues: list[ValidationIssue] = []
+    if not 1 <= cluster.endpoint_id <= 240:
+        issues.append(ValidationIssue("error", "endpoint must be 1..240."))
+    if not 0 <= cluster.cluster_id <= 0xFFFF:
+        issues.append(ValidationIssue("error", "invalid cluster ID."))
+    elif standard_cluster_class(cluster.cluster_id) is None:
+        issues.append(ValidationIssue("error", "choose a known standard cluster."))
+    if cluster.cluster_type not in {"server", "client"}:
+        issues.append(ValidationIssue("error", "unsupported cluster direction."))
+    if cluster.action not in {"add", "replace"}:
+        issues.append(ValidationIssue("error", "unsupported cluster action."))
+    return issues
+
+
 def validate_project(project: QuirkProject) -> list[ValidationIssue]:
     issues: list[ValidationIssue] = []
     try:
@@ -64,8 +79,33 @@ def validate_project(project: QuirkProject) -> list[ValidationIssue]:
         issues.append(ValidationIssue("error", "Manufacturer is required."))
     if not project.model.strip():
         issues.append(ValidationIssue("error", "Model is required."))
-    if not project.attributes:
-        issues.append(ValidationIssue("error", "Add at least one attribute."))
+    if not project.attributes and not project.clusters:
+        issues.append(ValidationIssue("error", "Add at least one attribute or standard cluster."))
+
+    seen_clusters: set[tuple[int, int, str]] = set()
+    for index, cluster in enumerate(project.clusters, 1):
+        issues.extend(
+            ValidationIssue(issue.severity, f"Cluster {index}: {issue.message}")
+            for issue in validate_cluster_spec(cluster)
+        )
+        key = (cluster.endpoint_id, cluster.cluster_id, cluster.cluster_type)
+        if key in seen_clusters:
+            issues.append(
+                ValidationIssue("error", f"Cluster {index}: duplicate endpoint/cluster/direction.")
+            )
+        seen_clusters.add(key)
+        if cluster.skip_reporting and any(
+            (attribute.endpoint_id, attribute.cluster_id, attribute.cluster_type) == key
+            and attribute.reporting_min_interval is not None
+            for attribute in project.attributes
+        ):
+            issues.append(
+                ValidationIssue(
+                    "warning",
+                    f"Cluster {index}: Configure Reporting is skipped for this cluster; "
+                    "its explicit reporting settings will not be applied. Other clusters are unchanged.",
+                )
+            )
 
     seen: set[tuple[int, int, str, int]] = set()
     names: set[tuple[int, int, str, str]] = set()

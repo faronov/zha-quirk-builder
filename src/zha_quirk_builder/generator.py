@@ -81,6 +81,7 @@ def reserved_enum_names(project: QuirkProject) -> set[str]:
         "ReportingConfig",
         "ClusterType",
         "round",
+        "foundation",
     }
     for attribute in project.attributes:
         cluster_class = standard_cluster_class(attribute.cluster_id)
@@ -90,6 +91,16 @@ def reserved_enum_names(project: QuirkProject) -> set[str]:
             names.add(
                 class_identifier(
                     project, attribute.cluster_id, attribute.endpoint_id, attribute.cluster_type
+                )
+            )
+    for cluster in project.clusters:
+        cluster_class = standard_cluster_class(cluster.cluster_id)
+        if cluster_class is not None:
+            names.add(cluster_class.__name__)
+        if cluster.skip_reporting or cluster.skip_binding:
+            names.add(
+                class_identifier(
+                    project, cluster.cluster_id, cluster.endpoint_id, cluster.cluster_type
                 )
             )
     return names
@@ -179,12 +190,19 @@ def _entity_lines(attribute: AttributeSpec) -> list[str]:
 
 
 def generate_quirk(project: QuirkProject) -> str:
+    explicit_clusters = {
+        (cluster.cluster_id, cluster.endpoint_id, cluster.cluster_type): cluster
+        for cluster in project.clusters
+    }
     grouped: dict[tuple[int, int, str], list[AttributeSpec]] = defaultdict(list)
     for attribute in project.attributes:
         if attribute.define_attribute:
             grouped[(attribute.cluster_id, attribute.endpoint_id, attribute.cluster_type)].append(
                 attribute
             )
+    for key, cluster in explicit_clusters.items():
+        if cluster.skip_reporting or cluster.skip_binding:
+            grouped.setdefault(key, [])
     direct_client_replacements = {
         (attribute.cluster_id, attribute.endpoint_id)
         for attribute in project.attributes
@@ -192,6 +210,9 @@ def generate_quirk(project: QuirkProject) -> str:
             not attribute.define_attribute
             and attribute.cluster_type == "client"
             and standard_cluster_class(attribute.cluster_id) is not None
+            and (attribute.cluster_id, attribute.endpoint_id, attribute.cluster_type) not in grouped
+            and (attribute.cluster_id, attribute.endpoint_id, attribute.cluster_type)
+            not in explicit_clusters
         )
     }
 
@@ -202,7 +223,7 @@ def generate_quirk(project: QuirkProject) -> str:
     ]
     if any(attribute.entity_kind == "enum" for attribute in project.attributes):
         lines.append("from enum import IntEnum")
-    if any(attribute.cluster_type == "client" for attribute in project.attributes):
+    if any(item.cluster_type == "client" for item in (*project.attributes, *project.clusters)):
         lines.append("from zigpy.zcl import ClusterType")
     cluster_imports: dict[str, set[str]] = defaultdict(set)
     for cluster_id, _endpoint_id, _cluster_type in grouped:
@@ -213,13 +234,16 @@ def generate_quirk(project: QuirkProject) -> str:
         cluster_class = standard_cluster_class(cluster_id)
         if cluster_class is not None:
             cluster_imports[cluster_class.__module__].add(cluster_class.__name__)
+    for cluster in project.clusters:
+        cluster_class = standard_cluster_class(cluster.cluster_id)
+        if cluster_class is not None:
+            cluster_imports[cluster_class.__module__].add(cluster_class.__name__)
     if grouped:
-        lines.extend(
-            [
-                "from zhaquirks.clusters import CustomCluster",
-                "from zigpy.zcl.foundation import BaseAttributeDefs, ZCLAttributeDef",
-            ]
-        )
+        lines.append("from zhaquirks.clusters import CustomCluster")
+        if any(grouped.values()):
+            lines.append("from zigpy.zcl.foundation import BaseAttributeDefs, ZCLAttributeDef")
+    if any(cluster.skip_reporting or cluster.skip_binding for cluster in project.clusters):
+        lines.append("from zigpy.zcl import foundation")
     for module, class_names in sorted(cluster_imports.items()):
         lines.append(f"from {module} import {', '.join(sorted(class_names))}")
     builder_imports = ["QuirkBuilder"]
@@ -253,10 +277,10 @@ def generate_quirk(project: QuirkProject) -> str:
             [
                 f"class {class_name}({base_classes}):",
                 f"    cluster_id = 0x{cluster_id:04X}",
-                "",
-                f"    class AttributeDefs({attribute_defs_base}):",
             ]
         )
+        if attributes:
+            lines.extend(["", f"    class AttributeDefs({attribute_defs_base}):"])
         for attribute in attributes:
             definition = [
                 f"id=0x{attribute.attribute_id:04X}",
@@ -268,6 +292,27 @@ def generate_quirk(project: QuirkProject) -> str:
             if attribute.manufacturer_code is not None:
                 definition.append(f"manufacturer_code=0x{attribute.manufacturer_code:04X}")
             lines.append(f"        {attribute.name} = ZCLAttributeDef({', '.join(definition)})")
+        explicit = explicit_clusters.get((cluster_id, endpoint_id, cluster_type))
+        if explicit is not None and explicit.skip_binding:
+            lines.extend(
+                [
+                    "",
+                    "    async def bind(self, **kwargs):",
+                    '        """Skip binding only for this cluster."""',
+                    '        self.debug("Skipping binding for this cluster")',
+                    "        return (foundation.Status.SUCCESS,)",
+                ]
+            )
+        if explicit is not None and explicit.skip_reporting:
+            lines.extend(
+                [
+                    "",
+                    "    async def _configure_reporting(self, *args, **kwargs):",
+                    '        """Skip reporting setup; preserve reads and commands."""',
+                    '        self.debug("Skipping Configure Reporting for this cluster")',
+                    '        return (foundation.ConfigureReportingResponse.deserialize(b"\\x00")[0],)',
+                ]
+            )
         lines.append("")
 
     lines.extend(["(", f"    QuirkBuilder({project.manufacturer!r}, {project.model!r})"])
@@ -279,6 +324,15 @@ def generate_quirk(project: QuirkProject) -> str:
         )
         lines.append(f"    .friendly_name({', '.join(arguments)})")
 
+    for key, cluster in sorted(explicit_clusters.items()):
+        if key in grouped:
+            continue
+        cluster_class = standard_cluster_class(cluster.cluster_id)
+        arguments = [cluster_class.__name__, f"endpoint_id={cluster.endpoint_id}"]
+        if cluster.cluster_type == "client":
+            arguments.append("cluster_type=ClusterType.Client")
+        method = "adds" if cluster.action == "add" else "replaces"
+        lines.append(f"    .{method}({', '.join(arguments)})")
     for cluster_id, endpoint_id, cluster_type in sorted(grouped):
         arguments = [
             class_identifier(project, cluster_id, endpoint_id, cluster_type),
@@ -286,7 +340,9 @@ def generate_quirk(project: QuirkProject) -> str:
         ]
         if cluster_type == "client":
             arguments.append("cluster_type=ClusterType.Client")
-        lines.append(f"    .replaces({', '.join(arguments)})")
+        explicit = explicit_clusters.get((cluster_id, endpoint_id, cluster_type))
+        method = "adds" if explicit is not None and explicit.action == "add" else "replaces"
+        lines.append(f"    .{method}({', '.join(arguments)})")
     for cluster_id, endpoint_id in sorted(direct_client_replacements):
         cluster_class = standard_cluster_class(cluster_id)
         lines.append(

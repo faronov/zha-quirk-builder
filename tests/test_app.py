@@ -3,9 +3,10 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from PySide6.QtWidgets import QDialog
 
-from zha_quirk_builder.app import AttributeDialog, MainWindow
-from zha_quirk_builder.model import AttributeSpec, QuirkProject
+from zha_quirk_builder.app import AttributeDialog, ClusterDialog, MainWindow
+from zha_quirk_builder.model import AttributeSpec, ClusterSpec, QuirkProject
 from zha_quirk_builder.profiles import LATEST_PROFILE
 from zha_quirk_builder.validator import ValidationIssue
 
@@ -173,3 +174,109 @@ def test_invalid_import_keeps_current_project(
 
     error.assert_called_once()
     assert window.project is original
+
+
+def test_standard_cluster_dialog_defaults_to_native_onoff_and_validates_ids(window, qtbot) -> None:
+    dialog = ClusterDialog(window)
+    qtbot.addWidget(dialog)
+    assert dialog.value() == ClusterSpec(6)
+    dialog.cluster_id.setCurrentText("0xFC00")
+    with pytest.raises(ValueError, match="known standard cluster"):
+        dialog.value()
+
+    dialog.cluster_id.setCurrentText("0x0006")
+    dialog.endpoint_id.setValue(2)
+    dialog.cluster_type.setCurrentIndex(dialog.cluster_type.findData("client"))
+    dialog.action.setCurrentIndex(dialog.action.findData("replace"))
+    dialog.skip_reporting.setChecked(True)
+    dialog.skip_binding.setChecked(True)
+    assert dialog.value() == ClusterSpec(
+        6,
+        endpoint_id=2,
+        cluster_type="client",
+        action="replace",
+        skip_reporting=True,
+        skip_binding=True,
+    )
+
+
+def test_standard_cluster_add_edit_remove_updates_preview(window, monkeypatch) -> None:
+    window._load_project(QuirkProject("Example", "OnOff"))
+    monkeypatch.setattr(ClusterDialog, "exec", lambda self: QDialog.Accepted)
+
+    window._add_cluster()
+
+    assert window._current_project().clusters == [ClusterSpec(6)]
+    assert window.cluster_table.rowCount() == 1
+    assert "OnOff" in window.cluster_table.item(0, 0).text()
+    assert ".adds(OnOff, endpoint_id=1)" in window.code.toPlainText()
+    assert window.cluster_table.item(0, 4).text() == "Default"
+
+    window.cluster_table.selectRow(0)
+    monkeypatch.setattr(
+        ClusterDialog, "value", lambda self: ClusterSpec(6, endpoint_id=2, action="replace")
+    )
+    window._edit_cluster()
+    assert ".replaces(OnOff, endpoint_id=2)" in window.code.toPlainText()
+    assert ".adds(" not in window.code.toPlainText()
+
+    window._remove_cluster()
+    assert window._current_project().clusters == []
+    assert window.cluster_table.rowCount() == 0
+    assert window.code.toPlainText() == ""
+
+
+def test_cluster_and_skip_options_are_saved_reloaded_and_exported(
+    window, tmp_path, monkeypatch
+) -> None:
+    project = QuirkProject(
+        "Example",
+        "OnOff",
+        clusters=[
+            ClusterSpec(6, endpoint_id=2, action="replace", skip_reporting=True, skip_binding=True)
+        ],
+    )
+    window._load_project(project)
+    assert window.cluster_table.item(0, 4).text() == "Skip setup"
+    assert window.cluster_table.item(0, 5).text() == "Skip"
+    assert "async def bind(" in window.code.toPlainText()
+    assert "async def _configure_reporting" in window.code.toPlainText()
+    assert ".skip_configuration(" not in window.code.toPlainText()
+
+    saved = tmp_path / "onoff.json"
+    monkeypatch.setattr(
+        "zha_quirk_builder.app.QFileDialog.getSaveFileName", lambda *args: (str(saved), "")
+    )
+    window._save_project()
+    assert QuirkProject.from_dict(json.loads(saved.read_text())) == project
+    window._load_project(QuirkProject("Example", "Other"))
+    monkeypatch.setattr(
+        "zha_quirk_builder.app.QFileDialog.getOpenFileName", lambda *args: (str(saved), "")
+    )
+    window._import_project()
+    assert window._current_project() == project
+    assert window.cluster_table.rowCount() == 1
+
+    output = tmp_path / "onoff.py"
+    validator = Mock(return_value=[ValidationIssue("success", "Imported")])
+    monkeypatch.setattr("zha_quirk_builder.app.validate_with_profile", validator)
+    monkeypatch.setattr(
+        "zha_quirk_builder.app.QFileDialog.getSaveFileName", lambda *args: (str(output), "")
+    )
+    window._export_python()
+    assert validator.call_args.args[0] == project
+    source = output.read_text()
+    assert ".replaces(OnoffCluster0006Endpoint2, endpoint_id=2)" in source
+    assert "async def _configure_reporting" in source
+    assert "async def bind(" in source
+    assert ".skip_configuration(" not in source
+    assert ".switch(" not in source
+
+    window.project.clusters[0].skip_reporting = False
+    window.project.clusters[0].skip_binding = False
+    window._refresh_cluster_table()
+    window._generate()
+    assert "async def _configure_reporting" not in window.code.toPlainText()
+    assert "async def bind(" not in window.code.toPlainText()
+    assert ".replaces(OnOff, endpoint_id=2)" in window.code.toPlainText()
+    assert window.cluster_table.item(0, 4).text() == "Default"

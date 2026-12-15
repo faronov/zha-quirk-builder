@@ -23,6 +23,31 @@ ENTITY_KINDS = ("sensor", "number", "switch", "binary_sensor", "enum")
 
 
 @dataclass(slots=True)
+class ClusterSpec:
+    cluster_id: int
+    endpoint_id: int = 1
+    cluster_type: str = "server"
+    action: str = "add"
+    skip_reporting: bool = False
+    skip_binding: bool = False
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ClusterSpec:
+        if not isinstance(data, dict):
+            raise TypeError("Each cluster must be a JSON object.")
+        for name in ("cluster_id", "endpoint_id"):
+            if name in data and type(data[name]) is not int:
+                raise ValueError(f"Cluster {name} must be an integer.")
+        for name in ("cluster_type", "action"):
+            if name in data and not isinstance(data[name], str):
+                raise ValueError(f"Cluster {name} must be a string.")
+        for name in ("skip_reporting", "skip_binding"):
+            if name in data and type(data[name]) is not bool:
+                raise ValueError(f"Cluster {name} must be a boolean.")
+        return cls(**data)
+
+
+@dataclass(slots=True)
 class AttributeSpec:
     name: str
     cluster_id: int
@@ -114,6 +139,7 @@ class QuirkProject:
     friendly_manufacturer: str = ""
     friendly_model: str = ""
     attributes: list[AttributeSpec] = field(default_factory=list)
+    clusters: list[ClusterSpec] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -127,10 +153,13 @@ class QuirkProject:
                 raise ValueError(f"Project {name} must be a string.")
         if not isinstance(data.get("attributes", []), list):
             raise TypeError("Project attributes must be a JSON array.")
+        if not isinstance(data.get("clusters", []), list):
+            raise TypeError("Project clusters must be a JSON array.")
         payload = dict(data)
         payload["attributes"] = [
             AttributeSpec.from_dict(item) for item in payload.get("attributes", [])
         ]
+        payload["clusters"] = [ClusterSpec.from_dict(item) for item in payload.get("clusters", [])]
         return cls(**payload)
 
 
