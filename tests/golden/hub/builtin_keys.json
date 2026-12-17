@@ -1,0 +1,81 @@
+{
+  "manufacturer": "EfektaLab",
+  "model": "EFEKTA_PWS",
+  "attributes": [
+    {
+      "name": "temperature_calibration",
+      "cluster_id": 1026,
+      "attribute_id": 61456,
+      "data_type": "int16",
+      "manufacturer_specific": false,
+      "entity_kind": "number",
+      "device_class": "temperature",
+      "unit": "°C",
+      "min_value": -10,
+      "max_value": 10,
+      "step": 0.1,
+      "divisor": 10
+    },
+    {
+      "name": "battery",
+      "cluster_id": 64704,
+      "attribute_id": 1,
+      "data_type": "uint8",
+      "access": "rp",
+      "manufacturer_code": 4447,
+      "entity_kind": "sensor",
+      "device_class": "battery",
+      "unit": "%",
+      "state_class": "measurement"
+    },
+    {
+      "name": "measured_value",
+      "cluster_id": 1029,
+      "attribute_id": 0,
+      "data_type": "uint16",
+      "access": "rp",
+      "manufacturer_specific": false,
+      "define_attribute": false,
+      "entity_kind": "sensor",
+      "fallback_name": "Humidity",
+      "device_class": "humidity",
+      "unit": "%",
+      "state_class": "measurement",
+      "divisor": 100,
+      "round_digits": 1
+    },
+    {
+      "name": "battery_percentage_remaining",
+      "cluster_id": 1,
+      "attribute_id": 33,
+      "data_type": "uint8",
+      "access": "rp",
+      "manufacturer_specific": false,
+      "define_attribute": false,
+      "replace_default_entity": true,
+      "entity_kind": "sensor",
+      "fallback_name": "Battery level",
+      "translation_key": "battery_level",
+      "unit": "%",
+      "state_class": "measurement",
+      "divisor": 2
+    },
+    {
+      "name": "measured_value",
+      "cluster_id": 1037,
+      "attribute_id": 0,
+      "data_type": "float",
+      "access": "rp",
+      "manufacturer_specific": false,
+      "define_attribute": false,
+      "replace_default_entity": true,
+      "entity_kind": "sensor",
+      "fallback_name": "CO2",
+      "device_class": "carbon_dioxide",
+      "unit": "ppm",
+      "state_class": "measurement",
+      "multiplier": 1000000,
+      "round_digits": 0
+    }
+  ]
+}

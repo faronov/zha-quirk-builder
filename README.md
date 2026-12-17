@@ -117,6 +117,11 @@ Validation:
   `src/zha_quirk_builder/hub_schema/` and pinned to a hub commit in `pin.json`.
   Update both with `python tools/update_hub_schema.py [REF]`, then regenerate the
   golden files with `UPDATE_GOLDENS=1 pytest tests/test_hub_export.py`.
+- The hub's built-in (generic) entity keys and their default reporting are kept
+  in `hub_export.py` (`GENERIC_ATTRIBUTE_KEYS`, `GENERIC_OTHER_KEYS`,
+  `HUB_REPORTING_DEFAULTS`). CI checks them against the hub's engine sources at
+  the pinned commit (`HUB_SOURCE=<hub checkout> pytest tests/test_hub_export.py`
+  locally); update them with the pin.
 - If `zdefc` is installed, the dialog also compiles the YAML with it and shows the
   CBOR size and hash; a compile error blocks the export. The builder looks for
   `$ZDEFC`, `zdefc` on `PATH` and `~/.cargo/bin/zdefc`. Install it with
@@ -143,7 +148,7 @@ Getting the definition onto the hub:
 | Display manufacturer and model | `vendor`, `model` |
 | Endpoint, cluster ID, attribute ID, datatype | `ep`, `zcl: {cluster, attr, type}` (`bool`, `map8`/`map16`, `enum8`/`enum16`, `str`, `u8`–`u32`, `i8`–`i32`, `f32`) |
 | Manufacturer code | `zcl.mfr` |
-| Translation key / unique ID suffix | entity `key` (snake_case; the same key as a generic hub entity replaces it) |
+| Translation key / unique ID suffix | entity `key` (snake_case). A built-in hub entity's key (`temperature`, `battery`, `power`, …) is kept only when the mapping binds that entity's own attribute, and then replaces it; otherwise the key comes from the attribute name (warning), so the built-in entity stays |
 | Fallback name | `name` (left out when a device class names the entity) |
 | Sensor | `platform: sensor` with `device_class`, `unit`, `state_class` |
 | Binary sensor | `platform: binary_sensor` with `device_class` |
@@ -157,7 +162,8 @@ Getting the definition onto the hub:
 | Reporting min/max/change | `report: [min, max, change]` |
 | Skip Configure Reporting (input cluster) | `report: off` on the cluster's entities and `generic.patch: {<key>: {report: off}}` for the hub's generic entities of that cluster |
 | Skip binding together with Skip Configure Reporting | the same: the hub binds a cluster only for the attributes it configures reporting on |
-| Replace default entity | `generic.exclude: [<generic key>]` (not needed when the entity uses the generic key) |
+| Replace default entity | `generic.exclude: [<generic key>]` (not needed when the entity reuses the built-in key) |
+| Mapping that replaces or excludes a built-in entity, without reporting settings | `report:` with the hub's built-in default for that attribute (warning), as the built-in entity configured it |
 | Replace existing standard cluster | nothing: the hub uses the device's clusters as they are |
 
 Gaps (each shown in the warnings panel, except translation keys):
@@ -175,8 +181,10 @@ Gaps (each shown in the warnings panel, except translation keys):
   not on one endpoint as ZHA's default-entity and per-cluster settings do;
 - ZHA translation keys: hub definitions carry a `name` instead.
 
-Definition entities get Configure Reporting from the hub only when the mapping has
-reporting settings, so give them to the attributes that should report. The builder
+Definition entities get Configure Reporting (and the cluster's bind) from the hub
+only when they carry `report`. The export adds the hub's default where a mapping
+takes over a built-in entity; give reporting settings to other attributes that
+should report. The builder
 does not create Tuya EF00 datapoints, expressions, buttons, events or composite
 entities; write those by hand in the exported YAML if needed.
 

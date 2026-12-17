@@ -39,13 +39,24 @@ jobs:
           fi
           ~/.cargo/bin/zdefc schema | cmp - src/zha_quirk_builder/hub_schema/zdef-v1.schema.json
 
+      - name: Check out the hub's engine sources at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: faronov/zigbee-rs-hub
+          ref: ${{ steps.pin.outputs.commit }}
+          path: hub-src
+          sparse-checkout: crates/hub-devices/src
+
       - name: Install project
         run: python -m pip install --disable-pip-version-check -e ".[dev]"
 
       - name: Compile the golden definitions with zdefc
         env:
           REQUIRE_ZDEFC: "1"
-        run: ZDEFC="$HOME/.cargo/bin/zdefc" python -m pytest -p no:pytest-qt -q tests/test_hub_export.py
+          REQUIRE_HUB_SOURCE: "1"
+        run: |
+          ZDEFC="$HOME/.cargo/bin/zdefc" HUB_SOURCE="$PWD/hub-src" \
+            python -m pytest -p no:pytest-qt -q -rs tests/test_hub_export.py
 
   build:
     name: Build ${{ matrix.artifact }}

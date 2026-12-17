@@ -4,6 +4,9 @@
 # Upload it as a user definition (web UI: Catalog > Device definitions).
 #
 # Not exported (no hub equivalent) or changed:
+# - water_leak (endpoint 1, 0xFC11/0x0003): entity key 'water_leak' belongs to a built-in
+#   hub entity of another attribute, which it would replace; exported as
+#   'water_leak_fc11_0003'.
 # - pulse_rate (endpoint 1, 0xFC11/0x0004): unit 'cps' is not supported by the hub; left
 #   out.
 # - client_counter (endpoint 1, 0xFC11/0x0006): attributes of output (client) clusters
@@ -37,7 +40,7 @@ entities:
     mul: 2
     div: 3
     precision: 2
-  - key: water_leak
+  - key: water_leak_fc11_0003
     platform: binary_sensor
     device_class: moisture
     name: "Water leak"

@@ -124,6 +124,118 @@ GENERIC_REPORTED_KEYS: dict[int, tuple[str, ...]] = {
     **{cluster_id: (key,) for cluster_id, key in _CONCENTRATION_KEYS.items()},
 }
 
+# Built-in generic entities that bind one ZCL attribute (hub-devices generic.rs at
+# the pinned commit): an exported entity reuses such a key, and so replaces the
+# built-in entity on its endpoint, only when it binds the same attribute.
+GENERIC_ATTRIBUTE_KEYS: dict[str, frozenset[tuple[int, int]]] = {
+    "battery": frozenset({(0x0001, 0x0021)}),
+    "battery_voltage": frozenset({(0x0001, 0x0020)}),
+    "device_temperature": frozenset({(0x0002, 0x0000)}),
+    "power_on_behavior": frozenset({(0x0006, 0x4003)}),
+    "on_level": frozenset({(0x0008, 0x0011)}),
+    "transition": frozenset({(0x0008, 0x0010)}),
+    "analog_input": frozenset({(0x000C, 0x0055)}),
+    "binary_input": frozenset({(0x000F, 0x0055)}),
+    "multistate_input": frozenset({(0x0012, 0x0055)}),
+    "pi_heating_demand": frozenset({(0x0201, 0x0008)}),
+    "local_temperature_calibration": frozenset({(0x0201, 0x0010)}),
+    "temperature_display_mode": frozenset({(0x0204, 0x0000)}),
+    "keypad_lockout": frozenset({(0x0204, 0x0001)}),
+    "illuminance": frozenset({(0x0400, 0x0000)}),
+    "temperature": frozenset({(0x0402, 0x0000)}),
+    "pressure": frozenset({(0x0403, 0x0000)}),
+    "humidity": frozenset({(0x0405, 0x0000)}),
+    "occupancy": frozenset({(0x0406, 0x0000)}),
+    "occupancy_timeout": frozenset({(0x0406, 0x0010)}),
+    "soil_moisture": frozenset({(0x0408, 0x0000)}),
+    "energy": frozenset({(0x0702, 0x0000)}),
+    "power": frozenset({(0x0702, 0x0400), (0x0B04, 0x050B)}),
+    "frequency": frozenset({(0x0B04, 0x0300)}),
+    "voltage": frozenset({(0x0B04, 0x0505)}),
+    "current": frozenset({(0x0B04, 0x0508)}),
+    "power_factor": frozenset({(0x0B04, 0x0510)}),
+    "last_message_lqi": frozenset({(0x0B05, 0x011C)}),
+    "last_message_rssi": frozenset({(0x0B05, 0x011D)}),
+    **{key: frozenset({(cluster_id, 0x0000)}) for cluster_id, key in _CONCENTRATION_KEYS.items()},
+}
+
+# Built-in keys an attribute entity never reuses: commands, composite entities,
+# IAS Zone bits and device-level values.
+GENERIC_OTHER_KEYS = frozenset(
+    {
+        "action",
+        "alarm",
+        "battery_low",
+        "contact",
+        "cover",
+        "fan",
+        "identify",
+        "last_seen",
+        "light",
+        "linkquality",
+        "lock",
+        "lock_event",
+        "motion",
+        "rssi",
+        "siren",
+        "smoke",
+        "switch",
+        "tamper",
+        "thermostat",
+        "vibration",
+        "water_leak",
+    }
+)
+
+GENERIC_KEYS = frozenset(GENERIC_ATTRIBUTE_KEYS) | GENERIC_OTHER_KEYS
+
+
+def _concentration_change(cluster_id: int) -> float:
+    if cluster_id in {0x042B, 0x042E}:
+        return 0.00000001
+    return 0.000025 if cluster_id <= 0x0416 else 1
+
+
+# The hub's built-in Configure Reporting of generic attributes (device-support
+# 5.2; hub-devices generic.rs and reporting.rs CLASSES at the pinned commit):
+# (cluster, attribute) -> (min, max, change or None).
+HUB_REPORTING_DEFAULTS: dict[tuple[int, int], tuple[int, int, float | None]] = {
+    (0x0001, 0x0020): (3600, 21600, 1),
+    (0x0001, 0x0021): (3600, 21600, 2),
+    (0x0006, 0x0000): (0, 900, None),
+    (0x0008, 0x0000): (1, 900, 1),
+    (0x0101, 0x0000): (0, 900, None),
+    (0x0102, 0x0008): (1, 900, 1),
+    (0x0102, 0x0009): (1, 900, 1),
+    (0x0201, 0x0000): (30, 900, 10),
+    (0x0201, 0x0008): (30, 900, 5),
+    (0x0201, 0x0011): (0, 900, 1),
+    (0x0201, 0x0012): (0, 900, 1),
+    (0x0201, 0x001C): (0, 900, None),
+    (0x0201, 0x0029): (0, 900, None),
+    (0x0202, 0x0000): (0, 900, None),
+    (0x0300, 0x0000): (1, 900, 1),
+    (0x0300, 0x0001): (1, 900, 1),
+    (0x0300, 0x0003): (1, 900, 1),
+    (0x0300, 0x0004): (1, 900, 1),
+    (0x0300, 0x0007): (1, 900, 1),
+    (0x0400, 0x0000): (30, 900, 500),
+    (0x0402, 0x0000): (30, 900, 50),
+    (0x0403, 0x0000): (30, 900, 1),
+    (0x0405, 0x0000): (30, 900, 100),
+    (0x0406, 0x0000): (0, 900, None),
+    (0x0408, 0x0000): (30, 900, 100),
+    (0x0702, 0x0000): (10, 900, 1),
+    (0x0702, 0x0400): (5, 900, 1),
+    (0x0B04, 0x0505): (5, 900, 10),
+    (0x0B04, 0x0508): (5, 900, 10),
+    (0x0B04, 0x050B): (5, 900, 10),
+    **{
+        (cluster_id, 0x0000): (30, 900, _concentration_change(cluster_id))
+        for cluster_id in _CONCENTRATION_KEYS
+    },
+}
+
 LIGHT_CLUSTERS = frozenset({0x0006, 0x0008, 0x0300})
 MAX_SOURCE_BYTES = 8 * 1024
 
@@ -244,6 +356,7 @@ def _entity(
     attribute: AttributeSpec,
     key: str,
     skip_reporting: bool,
+    default_report: tuple[int, int, float | None] | None,
     warnings: list[str],
 ) -> dict[str, Any]:
     label = _attribute_label(attribute)
@@ -334,7 +447,33 @@ def _entity(
             attribute.reporting_max_interval,
             attribute.reporting_change,
         ]
+    elif default_report is not None:
+        minimum, maximum, change = default_report
+        entity["report"] = [minimum, maximum] + ([change] if change is not None else [])
+        warnings.append(
+            f"{label}: replaces a built-in hub entity, which configures reporting; the hub "
+            "configures it for definition entities only when they ask, so the hub's default "
+            f"{_flow(entity['report'])} is exported (ZHA keeps its cluster's default reporting)."
+        )
     return entity
+
+
+def _entity_key(attribute: AttributeSpec, warnings: list[str]) -> tuple[str, bool]:
+    """The entity key and whether it deliberately reuses a built-in hub key."""
+    key = hub_entity_key(attribute)
+    if key not in GENERIC_KEYS:
+        return key, False
+    binding = (attribute.cluster_id, attribute.attribute_id)
+    if binding in GENERIC_ATTRIBUTE_KEYS.get(key, frozenset()):
+        return key, True
+    unique = re.sub(r"[^a-z0-9]+", "_", attribute.name.lower()).strip("_")
+    if not unique or not unique[0].isalpha() or unique in GENERIC_KEYS:
+        unique = f"{key[:54]}_{attribute.cluster_id:04x}_{attribute.attribute_id:04x}"
+    warnings.append(
+        f"{_attribute_label(attribute)}: entity key {key!r} belongs to a built-in hub entity "
+        f"of another attribute, which it would replace; exported as {unique[:64]!r}."
+    )
+    return unique[:64], False
 
 
 def build_definition(
@@ -352,9 +491,17 @@ def build_definition(
         cluster.endpoint_id for cluster in project.clusters
     }
 
+    replaced = sorted(
+        {
+            (attribute.endpoint_id, attribute.cluster_id)
+            for attribute in project.attributes
+            if attribute.replace_default_entity and attribute.cluster_type == "server"
+        }
+    )
     entities: list[dict[str, Any]] = []
     keys: set[tuple[int, str]] = set()
-    defined_keys: set[str] = set()
+    # (endpoint, key) of built-in entities an exported entity replaces.
+    takeovers: set[tuple[int, str]] = set()
     without_code: list[str] = []
     for attribute in project.attributes:
         label = _attribute_label(attribute)
@@ -370,19 +517,25 @@ def build_definition(
                 f"{label}: Configure Reporting is skipped for its cluster; "
                 "its reporting settings are not exported."
             )
-        key = hub_entity_key(attribute)
+        key, reuses = _entity_key(attribute, warnings)
         if (attribute.endpoint_id, key) in keys:
             unique = f"{key[:54]}_{attribute.cluster_id:04x}_{attribute.attribute_id:04x}"
             warnings.append(
                 f"{label}: entity key {key!r} is already used on endpoint "
                 f"{attribute.endpoint_id}; exported as {unique!r}."
             )
-            key = unique
+            key, reuses = unique, False
         keys.add((attribute.endpoint_id, key))
-        defined_keys.add(key)
+        if reuses:
+            takeovers.add((attribute.endpoint_id, key))
+        default_report = None
+        if reuses or (attribute.endpoint_id, attribute.cluster_id) in replaced:
+            default_report = HUB_REPORTING_DEFAULTS.get(
+                (attribute.cluster_id, attribute.attribute_id)
+            )
         if attribute.manufacturer_specific and attribute.manufacturer_code is None:
             without_code.append(attribute.name)
-        entities.append(_entity(attribute, key, skip_reporting, warnings))
+        entities.append(_entity(attribute, key, skip_reporting, default_report, warnings))
     if without_code:
         warnings.append(
             "Manufacturer-specific attributes without a manufacturer code ("
@@ -393,16 +546,9 @@ def build_definition(
         )
 
     exclude: list[str] = []
-    replaced = sorted(
-        {
-            (attribute.endpoint_id, attribute.cluster_id)
-            for attribute in project.attributes
-            if attribute.replace_default_entity and attribute.cluster_type == "server"
-        }
-    )
-    for _endpoint_id, cluster_id in replaced:
+    for endpoint_id, cluster_id in replaced:
         for key in GENERIC_PRIMARY_KEYS.get(cluster_id, ()):
-            if key not in defined_keys and key not in exclude:
+            if (endpoint_id, key) not in takeovers and key not in exclude:
                 exclude.append(key)
     if exclude and len(endpoints) > 1:
         warnings.append(
@@ -411,7 +557,7 @@ def build_definition(
         )
 
     patch: dict[str, dict[str, Any]] = {}
-    for (_endpoint_id, cluster_id, cluster_type), cluster in sorted(clusters.items()):
+    for (endpoint_id, cluster_id, cluster_type), cluster in sorted(clusters.items()):
         label = _cluster_label(cluster)
         if cluster.action == "add":
             warnings.append(
@@ -428,7 +574,7 @@ def build_definition(
         generic_keys = [
             key
             for key in GENERIC_REPORTED_KEYS.get(cluster_id, ())
-            if key not in defined_keys and key not in exclude
+            if (endpoint_id, key) not in takeovers and key not in exclude
         ]
         if cluster.skip_reporting:
             for key in generic_keys:
