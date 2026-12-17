@@ -45,7 +45,7 @@ jobs:
       - name: Compile the golden definitions with zdefc
         env:
           REQUIRE_ZDEFC: "1"
-        run: ZDEFC="$HOME/.cargo/bin/zdefc" python -m pytest -q tests/test_hub_export.py
+        run: ZDEFC="$HOME/.cargo/bin/zdefc" python -m pytest -p no:pytestqt -q tests/test_hub_export.py
 
   build:
     name: Build ${{ matrix.artifact }}
