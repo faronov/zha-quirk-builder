@@ -1,0 +1,57 @@
+# zigbee-rs-hub device definition for EfektaLab EFEKTA_THP.
+# Exported by ZHA Quirk Builder; validated against the zdef v1 schema of
+# faronov/zigbee-rs-hub@fcf47e655591.
+# Upload it as a user definition (web UI: Catalog > Device definitions).
+zdef: 1
+id: user/efektalab-efekta_thp
+revision: 1
+vendor: EfektaLab
+model: EFEKTA_THP
+match:
+  - {manufacturer: EfektaLab, model: EFEKTA_THP}
+entities:
+  - key: temperature_offset
+    platform: number
+    device_class: temperature
+    unit: "°C"
+    category: config
+    name: "Temperature offset"
+    ep: 1
+    zcl: {cluster: 0x0402, attr: 0x0410, type: i16}
+    div: 10
+    min: -5
+    max: 5
+    step: 0.1
+  - key: report_interval
+    platform: number
+    unit: s
+    category: config
+    name: "Report interval"
+    ep: 1
+    zcl: {cluster: 0x0402, attr: 0x0411, type: u16}
+    mul: 10
+    min: 10
+    max: 3600
+    step: 10
+    report: [0, 3600, 1]
+  - key: pressure_reference
+    platform: number
+    device_class: atmospheric_pressure
+    unit: hPa
+    category: config
+    name: "Pressure reference"
+    ep: 1
+    zcl: {cluster: 0x0403, attr: 0x0420, type: f32}
+    min: 800
+    max: 1100
+    step: 0.5
+  - key: sensor_uptime
+    platform: number
+    unit: h
+    category: config
+    name: "Sensor uptime"
+    ep: 1
+    zcl: {cluster: 0x0403, attr: 0x0421, type: u32}
+    min: 0
+    max: 100000
+    access: r

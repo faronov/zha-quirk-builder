@@ -1,0 +1,81 @@
+# zigbee-rs-hub device definition for EfektaLab EFEKTA_PWS.
+# Exported by ZHA Quirk Builder; validated against the zdef v1 schema of
+# faronov/zigbee-rs-hub@fcf47e655591.
+# Upload it as a user definition (web UI: Catalog > Device definitions).
+#
+# Not exported (no hub equivalent) or changed:
+# - temperature_calibration (endpoint 1, 0x0402/0xF010): entity key 'temperature' belongs
+#   to a built-in hub entity of another attribute, which it would replace; exported as
+#   'temperature_calibration'.
+# - battery (endpoint 1, 0xFCC0/0x0001): entity key 'battery' belongs to a built-in hub
+#   entity of another attribute, which it would replace; exported as 'battery_fcc0_0001'.
+# - measured_value (endpoint 1, 0x0405/0x0000): replaces a built-in hub entity, which
+#   configures reporting; the hub configures it for definition entities only when they
+#   ask, so the hub's default [30, 900, 100] is exported (ZHA keeps its cluster's default
+#   reporting).
+# - battery_percentage_remaining (endpoint 1, 0x0001/0x0021): replaces a built-in hub
+#   entity, which configures reporting; the hub configures it for definition entities only
+#   when they ask, so the hub's default [3600, 21600, 2] is exported (ZHA keeps its
+#   cluster's default reporting).
+# - measured_value (endpoint 1, 0x040D/0x0000): replaces a built-in hub entity, which
+#   configures reporting; the hub configures it for definition entities only when they
+#   ask, so the hub's default [30, 900, 0.000025] is exported (ZHA keeps its cluster's
+#   default reporting).
+zdef: 1
+id: user/efektalab-efekta_pws
+revision: 1
+vendor: EfektaLab
+model: EFEKTA_PWS
+match:
+  - {manufacturer: EfektaLab, model: EFEKTA_PWS}
+generic: {exclude: [battery, co2]}
+entities:
+  - key: temperature_calibration
+    platform: number
+    device_class: temperature
+    unit: "°C"
+    category: config
+    ep: 1
+    zcl: {cluster: 0x0402, attr: 0xF010, type: i16}
+    div: 10
+    min: -10
+    max: 10
+    step: 0.1
+  - key: battery_fcc0_0001
+    platform: sensor
+    device_class: battery
+    unit: "%"
+    state_class: measurement
+    ep: 1
+    zcl: {cluster: 0xFCC0, attr: 0x0001, type: u8, mfr: 0x115F}
+  - key: humidity
+    platform: sensor
+    device_class: humidity
+    unit: "%"
+    state_class: measurement
+    name: Humidity
+    ep: 1
+    zcl: {cluster: 0x0405, attr: 0x0000, type: u16}
+    div: 100
+    precision: 1
+    report: [30, 900, 100]
+  - key: battery_level
+    platform: sensor
+    unit: "%"
+    state_class: measurement
+    name: "Battery level"
+    ep: 1
+    zcl: {cluster: 0x0001, attr: 0x0021, type: u8}
+    div: 2
+    report: [3600, 21600, 2]
+  - key: carbon_dioxide
+    platform: sensor
+    device_class: carbon_dioxide
+    unit: ppm
+    state_class: measurement
+    name: CO2
+    ep: 1
+    zcl: {cluster: 0x040D, attr: 0x0000, type: f32}
+    mul: 1000000
+    precision: 0
+    report: [30, 900, 0.000025]

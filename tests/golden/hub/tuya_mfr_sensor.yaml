@@ -1,0 +1,59 @@
+# zigbee-rs-hub device definition for _TZ3000_fakesoil TS0222.
+# Exported by ZHA Quirk Builder; validated against the zdef v1 schema of
+# faronov/zigbee-rs-hub@fcf47e655591.
+# Upload it as a user definition (web UI: Catalog > Device definitions).
+#
+# Not exported (no hub equivalent) or changed:
+# - water_leak (endpoint 1, 0xFC11/0x0003): entity key 'water_leak' belongs to a built-in
+#   hub entity of another attribute, which it would replace; exported as
+#   'water_leak_fc11_0003'.
+# - pulse_rate (endpoint 1, 0xFC11/0x0004): unit 'cps' is not supported by the hub; left
+#   out.
+# - client_counter (endpoint 1, 0xFC11/0x0006): attributes of output (client) clusters
+#   have no hub equivalent; skipped.
+zdef: 1
+id: user/tz3000_fakesoil-ts0222
+revision: 1
+vendor: Tuya
+model: "Soil sensor"
+match:
+  - {manufacturer: _TZ3000_fakesoil, model: TS0222}
+entities:
+  - key: soil_temperature
+    platform: sensor
+    device_class: temperature
+    unit: "°C"
+    state_class: measurement
+    name: "Soil temperature"
+    ep: 1
+    zcl: {cluster: 0xFC11, attr: 0x0001, type: i16, mfr: 0x1002}
+    div: 10
+    precision: 1
+    report: [60, 3600, 5]
+  - key: moisture
+    platform: sensor
+    device_class: moisture
+    unit: "%"
+    state_class: measurement
+    ep: 1
+    zcl: {cluster: 0xFC11, attr: 0x0002, type: u16, mfr: 0x1002}
+    mul: 2
+    div: 3
+    precision: 2
+  - key: water_leak_fc11_0003
+    platform: binary_sensor
+    device_class: moisture
+    name: "Water leak"
+    ep: 1
+    zcl: {cluster: 0xFC11, attr: 0x0003, type: bool, mfr: 0x1002}
+  - key: pulse_rate
+    platform: sensor
+    state_class: measurement
+    name: "Pulse rate"
+    ep: 1
+    zcl: {cluster: 0xFC11, attr: 0x0004, type: u32, mfr: 0x1002}
+  - key: firmware_tag
+    platform: sensor
+    name: "Firmware tag"
+    ep: 1
+    zcl: {cluster: 0xFC11, attr: 0x0005, type: str, mfr: 0x1002}

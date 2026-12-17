@@ -1,0 +1,4 @@
+# Byte-exact copies pinned by SHA-256 (tools/update_hub_schema.py).
+src/zha_quirk_builder/hub_schema/* -text
+# Golden files are compared byte for byte.
+tests/golden/** text eol=lf

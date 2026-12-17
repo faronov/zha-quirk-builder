@@ -1,0 +1,37 @@
+# zigbee-rs-hub device definition for EfektaLab EFEKTA_DigiBaro.
+# Exported by ZHA Quirk Builder; validated against the zdef v1 schema of
+# faronov/zigbee-rs-hub@fcf47e655591.
+# Upload it as a user definition (web UI: Catalog > Device definitions).
+#
+# Not exported (no hub equivalent) or changed:
+# - work_state (endpoint 1, 0xFCC0/0x010D): read-only enum exported as an enum sensor (a
+#   select needs write access).
+zdef: 1
+id: user/efektalab-efekta_digibaro
+revision: 1
+vendor: EfektaLab
+model: EFEKTA_DigiBaro
+match:
+  - {manufacturer: EfektaLab, model: EFEKTA_DigiBaro}
+entities:
+  - key: basic_data
+    platform: select
+    category: config
+    name: "Display data"
+    ep: 1
+    zcl: {cluster: 0x0001, attr: 0xF005, type: u8, mfr: 0x115F}
+    map: {0: Barometer, 1: TH}
+  - key: sensitivity
+    platform: select
+    category: config
+    name: Sensitivity
+    ep: 1
+    zcl: {cluster: 0xFCC0, attr: 0x010C, type: enum8, mfr: 0x115F}
+    map: {1: Low, 2: Medium, 3: High}
+  - key: work_state
+    platform: sensor
+    device_class: enum
+    name: "Work state"
+    ep: 1
+    zcl: {cluster: 0xFCC0, attr: 0x010D, type: enum8, mfr: 0x115F}
+    map: {0: idle, 1: measuring, 2: "on"}

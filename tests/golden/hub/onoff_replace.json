@@ -1,0 +1,56 @@
+{
+  "manufacturer": "Example",
+  "model": "Relay",
+  "attributes": [
+    {
+      "name": "measured_value",
+      "cluster_id": 1026,
+      "attribute_id": 0,
+      "data_type": "int16",
+      "access": "rp",
+      "manufacturer_specific": false,
+      "define_attribute": false,
+      "entity_kind": "sensor",
+      "fallback_name": "Board temperature",
+      "translation_key": "board_temperature",
+      "device_class": "temperature",
+      "unit": "°C",
+      "state_class": "measurement",
+      "divisor": 100,
+      "reporting_min_interval": 30,
+      "reporting_max_interval": 900,
+      "reporting_change": 50,
+      "replace_default_entity": true
+    }
+  ],
+  "clusters": [
+    {
+      "cluster_id": 6,
+      "endpoint_id": 1,
+      "cluster_type": "server",
+      "action": "replace",
+      "skip_reporting": true,
+      "skip_binding": true
+    },
+    {
+      "cluster_id": 6,
+      "endpoint_id": 2,
+      "cluster_type": "server",
+      "action": "add"
+    },
+    {
+      "cluster_id": 1026,
+      "endpoint_id": 1,
+      "cluster_type": "server",
+      "action": "replace",
+      "skip_reporting": true
+    },
+    {
+      "cluster_id": 6,
+      "endpoint_id": 1,
+      "cluster_type": "client",
+      "action": "replace",
+      "skip_binding": true
+    }
+  ]
+}

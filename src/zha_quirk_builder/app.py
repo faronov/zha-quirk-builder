@@ -40,6 +40,8 @@ from zha_quirk_builder.generator import (
     python_identifier,
     standard_cluster_choices,
 )
+from zha_quirk_builder.hub_dialog import HubExportDialog
+from zha_quirk_builder.hub_export import export_hub_definition
 from zha_quirk_builder.model import (
     ENTITY_KINDS,
     ZIGPY_TYPES,
@@ -682,9 +684,20 @@ class MainWindow(QMainWindow):
         validate_button.clicked.connect(self._validate)
         export_button = QPushButton("Export .py")
         export_button.clicked.connect(self._export_python)
+        hub_export_button = QPushButton("Export → zigbee-rs-hub (.yaml)")
+        hub_export_button.setToolTip(
+            "Export a zigbee-rs-hub device definition (zdef YAML) with its warnings"
+        )
+        hub_export_button.clicked.connect(self._export_hub)
         save_project_button = QPushButton("Save project")
         save_project_button.clicked.connect(self._save_project)
-        for button in (generate_button, validate_button, export_button, save_project_button):
+        for button in (
+            generate_button,
+            validate_button,
+            export_button,
+            hub_export_button,
+            save_project_button,
+        ):
             actions.addWidget(button)
         layout.addLayout(actions)
         return container
@@ -935,6 +948,16 @@ class MainWindow(QMainWindow):
         )
         self.result.setText(f"EXPORTED · {path}" + (f"\n{warnings}" if warnings else ""))
 
+    def _export_hub(self) -> None:
+        dialog = HubExportDialog(self, self._current_project())
+        dialog.exec()
+        if dialog.saved_path and dialog.export is not None:
+            warnings = "\n".join(f"WARNING · {warning}" for warning in dialog.export.warnings)
+            self.result.setText(
+                f"EXPORTED zigbee-rs-hub definition · {dialog.saved_path}"
+                + (f"\n{warnings}" if warnings else "")
+            )
+
     def _save_project(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
             self, "Save builder project", "quirk-project.json", "JSON files (*.json)"
@@ -973,7 +996,13 @@ def main() -> int:
         issues = validate_import(efekta_sample())
         for issue in issues:
             print(f"{issue.severity.upper()} · {issue.message}")
-        return 1 if any(issue.severity == "error" for issue in issues) else 0
+        hub = export_hub_definition(efekta_sample())
+        for error in hub.errors:
+            print(f"ERROR · zigbee-rs-hub export: {error}")
+        if hub.ok:
+            print(f"SUCCESS · zigbee-rs-hub export: {len(hub.yaml)} bytes of schema-valid YAML.")
+        failed = any(issue.severity == "error" for issue in issues) or not hub.ok
+        return 1 if failed else 0
 
     app = QApplication(sys.argv)
     app.setApplicationName("ZHA Quirk Builder")

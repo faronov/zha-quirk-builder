@@ -1,0 +1,38 @@
+# zigbee-rs-hub device definition for zigbee-rs relay-node.
+# Exported by ZHA Quirk Builder; validated against the zdef v1 schema of
+# faronov/zigbee-rs-hub@fcf47e655591.
+# Upload it as a user definition (web UI: Catalog > Device definitions).
+#
+# Not exported (no hub equivalent) or changed:
+# - cluster 0x0006 OnOff on endpoint 2, input (server): the hub binds a cluster exactly
+#   when it configures reporting on it, so skipping only the binding has no hub equivalent
+#   and is not exported. Also skip Configure Reporting to avoid the bind.
+zdef: 1
+id: user/zigbee-rs-relay-node
+revision: 1
+vendor: zigbee-rs
+model: "Relay node"
+match:
+  - {manufacturer: zigbee-rs, model: relay-node}
+entities:
+  - key: child_lock
+    platform: switch
+    category: config
+    name: "Child lock"
+    ep: 1
+    zcl: {cluster: 0xFC6C, attr: 0x0001, type: bool, mfr: 0x6D6B}
+  - key: led_enabled
+    platform: switch
+    category: config
+    name: "LED indicator"
+    ep: 1
+    zcl: {cluster: 0xFC6C, attr: 0x0002, type: u8, mfr: 0x6D6B}
+    value_on: 1
+    value_off: 0
+    report: [1, 600, 1]
+  - key: relay_2
+    platform: switch
+    category: config
+    name: "Relay 2"
+    ep: 2
+    zcl: {cluster: 0x0006, attr: 0x0000, type: bool}
