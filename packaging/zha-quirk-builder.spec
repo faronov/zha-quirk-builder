@@ -10,6 +10,12 @@ project_root = os.path.abspath(os.path.join(SPECPATH, ".."))
 datas = []
 for distribution in ("uv", "zigpy", "zha", "zha-quirks"):
     datas += copy_metadata(distribution)
+datas.append(
+    (
+        os.path.join(project_root, "src", "zha_quirk_builder", "hub_schema"),
+        os.path.join("zha_quirk_builder", "hub_schema"),
+    )
+)
 
 uv_binary = uv.find_uv_bin()
 hiddenimports = [
@@ -17,6 +23,7 @@ hiddenimports = [
     "zigpy.quirks",
     "zigpy.zcl.foundation",
     "zhaquirks.builder",
+    "websockets.sync.client",
 ]
 hiddenimports += collect_submodules("zhaquirks.builder")
 

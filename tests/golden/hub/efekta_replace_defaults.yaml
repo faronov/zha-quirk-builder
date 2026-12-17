@@ -1,0 +1,75 @@
+# zigbee-rs-hub device definition for EFEKTA EFEKTA_iAQ3.
+# Exported by ZHA Quirk Builder; validated against the zdef v1 schema of
+# faronov/zigbee-rs-hub@fcf47e655591.
+# Upload it as a user definition (web UI: Catalog > Device definitions).
+#
+# Not exported (no hub equivalent) or changed:
+# - Manufacturer-specific attributes without a manufacturer code (report_delay,
+#   temperature_offset, display_enabled): ZHA sends the device's own manufacturer code,
+#   the hub sends exactly the code of the definition, so these are exported without one.
+#   Set the manufacturer code if the device requires it.
+zdef: 1
+id: user/efekta-efekta_iaq3
+revision: 1
+vendor: EFEKTA
+model: iAQ3
+match:
+  - {manufacturer: EFEKTA, model: EFEKTA_iAQ3}
+entities:
+  - key: temperature
+    platform: sensor
+    device_class: temperature
+    unit: "°C"
+    state_class: measurement
+    name: Temperature
+    ep: 1
+    zcl: {cluster: 0x0402, attr: 0x0000, type: i16}
+    div: 100
+    report: [30, 300, 25]
+  - key: humidity
+    platform: sensor
+    device_class: humidity
+    unit: "%"
+    state_class: measurement
+    name: Humidity
+    ep: 1
+    zcl: {cluster: 0x0405, attr: 0x0000, type: u16}
+    div: 100
+    report: [30, 300, 50]
+  - key: battery
+    platform: sensor
+    device_class: battery
+    unit: "%"
+    state_class: measurement
+    name: Battery
+    ep: 1
+    zcl: {cluster: 0x0001, attr: 0x0021, type: u8}
+    div: 2
+    report: [3600, 21600, 2]
+  - key: report_delay
+    platform: number
+    unit: min
+    category: config
+    name: "Report delay"
+    ep: 1
+    zcl: {cluster: 0x040D, attr: 0x0201, type: u16}
+    min: 1
+    max: 240
+    step: 1
+  - key: temperature_offset
+    platform: number
+    unit: "°C"
+    category: config
+    name: "Temperature offset"
+    ep: 1
+    zcl: {cluster: 0x040D, attr: 0x0210, type: i16}
+    div: 10
+    min: -5
+    max: 5
+    step: 0.1
+  - key: display_enabled
+    platform: switch
+    category: config
+    name: Display
+    ep: 1
+    zcl: {cluster: 0x040D, attr: 0x0220, type: bool}

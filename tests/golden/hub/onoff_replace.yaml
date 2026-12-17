@@ -1,0 +1,44 @@
+# zigbee-rs-hub device definition for Example Relay.
+# Exported by ZHA Quirk Builder; validated against the zdef v1 schema of
+# faronov/zigbee-rs-hub@fcf47e655591.
+# Upload it as a user definition (web UI: Catalog > Device definitions).
+#
+# Not exported (no hub equivalent) or changed:
+# - measured_value (endpoint 1, 0x0402/0x0000): Configure Reporting is skipped for its
+#   cluster; its reporting settings are not exported.
+# - Replaced default entities: the hub excludes generic entities by key on every endpoint
+#   (temperature), not on one endpoint as ZHA does.
+# - cluster 0x0006 OnOff on endpoint 1, output (client): the hub binds output clusters
+#   whose commands become events; skipping that bind has no hub equivalent and is not
+#   exported.
+# - cluster 0x0006 OnOff on endpoint 1, input (server): if the device is a light, turning
+#   off the generic light's reporting turns it off for all its parts (On/Off, level and
+#   color).
+# - cluster 0x0006 OnOff on endpoint 1, input (server): the hub patches generic entities
+#   by key on every endpoint (switch, light).
+# - cluster 0x0006 OnOff on endpoint 2, input (server): the hub cannot add a cluster to
+#   the device descriptor; the hub creates no generic entities for it (mapped attributes
+#   still work).
+zdef: 1
+id: user/example-relay
+revision: 1
+vendor: Example
+model: Relay
+match:
+  - {manufacturer: Example, model: Relay}
+generic:
+  exclude: [temperature]
+  patch:
+    switch: {report: "off"}
+    light: {report: "off"}
+entities:
+  - key: board_temperature
+    platform: sensor
+    device_class: temperature
+    unit: "°C"
+    state_class: measurement
+    name: "Board temperature"
+    ep: 1
+    zcl: {cluster: 0x0402, attr: 0x0000, type: i16}
+    div: 100
+    report: "off"

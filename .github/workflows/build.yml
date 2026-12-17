@@ -11,6 +11,42 @@ permissions:
   contents: read
 
 jobs:
+  hub-definition:
+    name: zigbee-rs-hub definition (zdefc)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Read the pinned hub commit
+        id: pin
+        run: echo "commit=$(jq -r .commit src/zha_quirk_builder/hub_schema/pin.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/zdefc
+          key: zdefc-${{ runner.os }}-${{ steps.pin.outputs.commit }}
+
+      - name: Install zdefc at the pinned hub commit
+        run: |
+          if [ ! -x ~/.cargo/bin/zdefc ]; then
+            rustup toolchain install stable --profile minimal
+            cargo +stable install --locked --git https://github.com/faronov/zigbee-rs-hub \
+              --rev "${{ steps.pin.outputs.commit }}" zdefc
+          fi
+          ~/.cargo/bin/zdefc schema | cmp - src/zha_quirk_builder/hub_schema/zdef-v1.schema.json
+
+      - name: Install project
+        run: python -m pip install --disable-pip-version-check -e ".[dev]"
+
+      - name: Compile the golden definitions with zdefc
+        env:
+          REQUIRE_ZDEFC: "1"
+        run: ZDEFC="$HOME/.cargo/bin/zdefc" python -m pytest -q tests/test_hub_export.py
+
   build:
     name: Build ${{ matrix.artifact }}
     strategy:

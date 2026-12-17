@@ -1,0 +1,90 @@
+{
+  "manufacturer": "_TZ3000_fakesoil",
+  "model": "TS0222",
+  "friendly_manufacturer": "Tuya",
+  "friendly_model": "Soil sensor",
+  "attributes": [
+    {
+      "name": "soil_temperature",
+      "cluster_id": 64529,
+      "attribute_id": 1,
+      "data_type": "int16",
+      "access": "rp",
+      "manufacturer_code": 4098,
+      "entity_kind": "sensor",
+      "fallback_name": "Soil temperature",
+      "translation_key": "soil_temperature",
+      "device_class": "temperature",
+      "unit": "°C",
+      "state_class": "measurement",
+      "divisor": 10,
+      "round_digits": 1,
+      "reporting_min_interval": 60,
+      "reporting_max_interval": 3600,
+      "reporting_change": 5
+    },
+    {
+      "name": "soil_moisture",
+      "cluster_id": 64529,
+      "attribute_id": 2,
+      "data_type": "uint16",
+      "access": "rp",
+      "manufacturer_code": 4098,
+      "entity_kind": "sensor",
+      "device_class": "moisture",
+      "unit": "%",
+      "state_class": "measurement",
+      "multiplier": 2,
+      "divisor": 3,
+      "round_digits": 2
+    },
+    {
+      "name": "water_leak",
+      "cluster_id": 64529,
+      "attribute_id": 3,
+      "data_type": "bool",
+      "access": "rp",
+      "manufacturer_code": 4098,
+      "entity_kind": "binary_sensor",
+      "device_class": "moisture",
+      "translation_key": "water_leak",
+      "fallback_name": "Water leak"
+    },
+    {
+      "name": "pulse_rate",
+      "cluster_id": 64529,
+      "attribute_id": 4,
+      "data_type": "uint32",
+      "access": "rp",
+      "manufacturer_code": 4098,
+      "entity_kind": "sensor",
+      "fallback_name": "Pulse rate",
+      "translation_key": "pulse_rate",
+      "unit": "cps",
+      "state_class": "measurement"
+    },
+    {
+      "name": "firmware_tag",
+      "cluster_id": 64529,
+      "attribute_id": 5,
+      "data_type": "string",
+      "access": "r",
+      "manufacturer_code": 4098,
+      "entity_kind": "sensor",
+      "fallback_name": "Firmware tag",
+      "translation_key": "firmware_tag"
+    },
+    {
+      "name": "client_counter",
+      "cluster_id": 64529,
+      "attribute_id": 6,
+      "data_type": "uint16",
+      "cluster_type": "client",
+      "access": "rp",
+      "manufacturer_code": 4098,
+      "entity_kind": "sensor",
+      "fallback_name": "Client counter",
+      "translation_key": "client_counter"
+    }
+  ]
+}

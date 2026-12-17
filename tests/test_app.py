@@ -6,6 +6,8 @@ import pytest
 from PySide6.QtWidgets import QDialog
 
 from zha_quirk_builder.app import AttributeDialog, ClusterDialog, MainWindow
+from zha_quirk_builder.hub_dialog import HubExportDialog, HubUploadDialog
+from zha_quirk_builder.hub_export import ZdefcResult
 from zha_quirk_builder.model import AttributeSpec, ClusterSpec, QuirkProject
 from zha_quirk_builder.profiles import LATEST_PROFILE
 from zha_quirk_builder.validator import ValidationIssue
@@ -280,3 +282,69 @@ def test_cluster_and_skip_options_are_saved_reloaded_and_exported(
     assert "async def bind(" not in window.code.toPlainText()
     assert ".replaces(OnOff, endpoint_id=2)" in window.code.toPlainText()
     assert window.cluster_table.item(0, 4).text() == "Default"
+
+
+def test_hub_export_saves_yaml_and_shows_warnings(
+    window: MainWindow, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr("zha_quirk_builder.hub_dialog.find_zdefc", lambda: None)
+    output = tmp_path / "efekta.yaml"
+    monkeypatch.setattr(
+        "zha_quirk_builder.hub_dialog.QFileDialog.getSaveFileName",
+        lambda *args: (str(output), ""),
+    )
+    monkeypatch.setattr(HubExportDialog, "exec", lambda dialog: dialog._save() or 0)
+
+    window._export_hub()
+
+    text = output.read_text(encoding="utf-8")
+    assert "id: user/efekta-efekta_iaq3" in text
+    assert "zcl: {cluster: 0x0402, attr: 0x0000, type: i16}" in text
+    assert "EXPORTED zigbee-rs-hub definition" in window.result.text()
+    assert "manufacturer code" in window.result.text()
+
+
+def test_hub_export_dialog_blocks_invalid_projects_and_uploads_compiled_cbor(
+    window: MainWindow, qtbot, monkeypatch
+) -> None:
+    invalid = QuirkProject(manufacturer="Example", model="", attributes=[])
+    dialog = HubExportDialog(window, invalid)
+    qtbot.addWidget(dialog)
+    assert not dialog.save_button.isEnabled()
+    assert not dialog.upload_button.isEnabled()
+    assert "ERROR" in dialog.status.text()
+
+    monkeypatch.setattr("zha_quirk_builder.hub_dialog.find_zdefc", lambda: "zdefc")
+    monkeypatch.setattr(
+        "zha_quirk_builder.hub_dialog.compile_with_zdefc",
+        lambda text, executable: ZdefcResult(b"\xa0", "definition.yaml: 1 B"),
+    )
+    uploads = []
+
+    def upload(address, token, cbor, source):
+        uploads.append((address, token, cbor, source))
+        return {"id": "user/example", "matches": ["zb:0011223344556677"], "resolution": []}
+
+    monkeypatch.setattr("zha_quirk_builder.hub_dialog.upload_definition", upload)
+
+    def accept(upload_dialog) -> int:
+        upload_dialog.address.setText("hub.local")
+        upload_dialog.token.setText("secret")
+        return QDialog.Accepted
+
+    monkeypatch.setattr(HubUploadDialog, "exec", accept)
+    information = Mock()
+    monkeypatch.setattr("zha_quirk_builder.hub_dialog.QMessageBox.information", information)
+    dialog = HubExportDialog(window, window._current_project())
+    qtbot.addWidget(dialog)
+    dialog.revision.setValue(3)
+
+    assert dialog.upload_button.isEnabled()
+    assert "zdefc: definition.yaml" in dialog.status.text()
+    assert "WARNINGS (1)" == dialog.warnings_title.text()
+    dialog._upload()
+
+    assert uploads[0][:3] == ("hub.local", "secret", b"\xa0")
+    assert "revision: 3" in uploads[0][3]
+    information.assert_called_once()
+    assert "1 paired device" in dialog.status.text()

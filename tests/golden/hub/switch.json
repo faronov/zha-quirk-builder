@@ -1,0 +1,52 @@
+{
+  "manufacturer": "zigbee-rs",
+  "model": "relay-node",
+  "friendly_manufacturer": "zigbee-rs",
+  "friendly_model": "Relay node",
+  "attributes": [
+    {
+      "name": "child_lock",
+      "cluster_id": 64620,
+      "attribute_id": 1,
+      "data_type": "bool",
+      "manufacturer_code": 28011,
+      "entity_kind": "switch",
+      "fallback_name": "Child lock",
+      "translation_key": "child_lock"
+    },
+    {
+      "name": "led_enabled",
+      "cluster_id": 64620,
+      "attribute_id": 2,
+      "data_type": "uint8",
+      "manufacturer_code": 28011,
+      "entity_kind": "switch",
+      "fallback_name": "LED indicator",
+      "translation_key": "led_enabled",
+      "reporting_min_interval": 1,
+      "reporting_max_interval": 600,
+      "reporting_change": 1
+    },
+    {
+      "name": "on_off",
+      "cluster_id": 6,
+      "attribute_id": 0,
+      "data_type": "bool",
+      "endpoint_id": 2,
+      "manufacturer_specific": false,
+      "define_attribute": false,
+      "entity_kind": "switch",
+      "fallback_name": "Relay 2",
+      "translation_key": "relay_2"
+    }
+  ],
+  "clusters": [
+    {
+      "cluster_id": 6,
+      "endpoint_id": 2,
+      "cluster_type": "server",
+      "action": "replace",
+      "skip_binding": true
+    }
+  ]
+}

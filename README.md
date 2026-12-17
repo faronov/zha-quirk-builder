@@ -16,6 +16,8 @@ It does not depend on Zigbee Hub and does not connect to a coordinator.
 - optional per-cluster binding and Configure Reporting suppression;
 - reporting configuration and replacement of default ZHA entities;
 - validation against bundled, latest stable, or custom zigpy/ZHA/zha-quirks versions;
+- export of the same project as a [zigbee-rs-hub](https://github.com/faronov/zigbee-rs-hub)
+  device definition (YAML), with optional upload to a hub;
 - project import/export and standalone desktop packages for Windows, macOS, and Linux.
 
 If **Translation key** is blank, the generator uses the Python attribute name
@@ -95,6 +97,88 @@ does not disable ZHA's power-on-behavior entities. Attribute switches are still 
 writable attributes; zigpy calls the standard OnOff attribute `on_off` (type
 `bool`), not `onOff`. Native OnOff control normally sends commands rather than
 writing that attribute.
+
+## zigbee-rs-hub export
+
+**Export → zigbee-rs-hub (.yaml)** turns the project into a
+[zigbee-rs-hub](https://github.com/faronov/zigbee-rs-hub) device definition: a
+zdef v1 YAML document (hub `docs/device-support.md` section 6) that the hub's
+`zdefc` compiles to CBOR. Uploaded as a *user definition* it takes precedence over
+the hub's catalog for the matching device. The dialog shows the YAML, the
+definition ID (`user/<manufacturer>-<model>`, editable) and revision, and a
+warnings panel listing everything that has no hub equivalent or changes meaning;
+those parts are left out, and the warnings are also written as comments at the top
+of the file. The export never writes a file that fails the hub's schema.
+
+Validation:
+
+- The YAML is always validated against the hub's JSON Schema
+  (`schema/zdef-v1.schema.json`), bundled in
+  `src/zha_quirk_builder/hub_schema/` and pinned to a hub commit in `pin.json`.
+  Update both with `python tools/update_hub_schema.py [REF]`, then regenerate the
+  golden files with `UPDATE_GOLDENS=1 pytest tests/test_hub_export.py`.
+- If `zdefc` is installed, the dialog also compiles the YAML with it and shows the
+  CBOR size and hash; a compile error blocks the export. The builder looks for
+  `$ZDEFC`, `zdefc` on `PATH` and `~/.cargo/bin/zdefc`. Install it with
+  `cargo install --locked --git https://github.com/faronov/zigbee-rs-hub zdefc`
+  (Rust stable).
+
+Getting the definition onto the hub:
+
+- **Upload to hub…** (needs `zdefc`): enter the hub address (`192.0.2.10`,
+  `hub.local:8080` or `ws://hub/api`) and its API token (web UI, or `token` on the
+  hub's USB console). The builder compiles the YAML and sends it with the YAML
+  source through the WebSocket API (`definitions/upload`); the hub answers with the
+  paired devices it matches. Uploading the same ID again replaces the definition;
+  raise the revision when you change it. The token is not stored.
+- **Web UI**: open the hub's **Catalog** page, card **Device definitions**, pick the
+  device, paste the YAML into **Definition**, then **Check**, **Preview** (the
+  entities it adds, changes and removes) and **Upload as user definition**. The web
+  UI compiles with the hub's definition compiler (installed with the catalog's web
+  tools).
+
+| Builder | zigbee-rs-hub definition |
+| --- | --- |
+| Basic manufacturer and model | `match: [{manufacturer, model}]` (exact names) |
+| Display manufacturer and model | `vendor`, `model` |
+| Endpoint, cluster ID, attribute ID, datatype | `ep`, `zcl: {cluster, attr, type}` (`bool`, `map8`/`map16`, `enum8`/`enum16`, `str`, `u8`–`u32`, `i8`–`i32`, `f32`) |
+| Manufacturer code | `zcl.mfr` |
+| Translation key / unique ID suffix | entity `key` (snake_case; the same key as a generic hub entity replaces it) |
+| Fallback name | `name` (left out when a device class names the entity) |
+| Sensor | `platform: sensor` with `device_class`, `unit`, `state_class` |
+| Binary sensor | `platform: binary_sensor` with `device_class` |
+| Number | `platform: number`, `category: config`, `min`, `max`, `step` |
+| Switch | `platform: switch`, `category: config`; non-boolean datatypes get `value_on: 1`, `value_off: 0` |
+| Enum select (writable) | `platform: select`, `category: config`, `map: {value: name}` |
+| Enum select (read-only) | enum sensor: `device_class: enum` and `map` (warning) |
+| Multiplier, divisor | `mul`, `div` (the hub writes the inverse, rounded to the attribute type, so fractional numbers are not truncated) |
+| Rounding (sensors) | `precision` |
+| Access | `access`, only where read/write differs from the platform's default |
+| Reporting min/max/change | `report: [min, max, change]` |
+| Skip Configure Reporting (input cluster) | `report: off` on the cluster's entities and `generic.patch: {<key>: {report: off}}` for the hub's generic entities of that cluster |
+| Skip binding together with Skip Configure Reporting | the same: the hub binds a cluster only for the attributes it configures reporting on |
+| Replace default entity | `generic.exclude: [<generic key>]` (not needed when the entity uses the generic key) |
+| Replace existing standard cluster | nothing: the hub uses the device's clusters as they are |
+
+Gaps (each shown in the warnings panel, except translation keys):
+
+- adding a missing cluster to the descriptor: the hub has no descriptor repair and
+  creates no generic entities for it (mapped attributes still work, with `ep`);
+- skipping only the binding of a cluster whose reporting is configured, and
+  skipping the binding of an output (client) cluster: the hub has no separate
+  bind switch;
+- attribute mappings on output (client) clusters;
+- device classes, units and state classes the hub's tables do not have;
+- manufacturer-specific attributes without a manufacturer code are exported
+  without one: ZHA sends the device's own code, the hub exactly the definition's;
+- `generic.exclude` and `generic.patch` act on a generic key on every endpoint,
+  not on one endpoint as ZHA's default-entity and per-cluster settings do;
+- ZHA translation keys: hub definitions carry a `name` instead.
+
+Definition entities get Configure Reporting from the hub only when the mapping has
+reporting settings, so give them to the attributes that should report. The builder
+does not create Tuya EF00 datapoints, expressions, buttons, events or composite
+entities; write those by hand in the exported YAML if needed.
 
 ## Home Assistant result
 

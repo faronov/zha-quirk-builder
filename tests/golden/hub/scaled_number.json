@@ -1,0 +1,65 @@
+{
+  "manufacturer": "EfektaLab",
+  "model": "EFEKTA_THP",
+  "attributes": [
+    {
+      "name": "temperature_offset",
+      "cluster_id": 1026,
+      "attribute_id": 1040,
+      "data_type": "int16",
+      "manufacturer_specific": false,
+      "fallback_name": "Temperature offset",
+      "translation_key": "temperature_offset",
+      "device_class": "temperature",
+      "unit": "°C",
+      "min_value": -5,
+      "max_value": 5,
+      "step": 0.1,
+      "divisor": 10
+    },
+    {
+      "name": "report_interval",
+      "cluster_id": 1026,
+      "attribute_id": 1041,
+      "data_type": "uint16",
+      "manufacturer_specific": false,
+      "fallback_name": "Report interval",
+      "translation_key": "report_interval",
+      "unit": "s",
+      "min_value": 10,
+      "max_value": 3600,
+      "step": 10,
+      "multiplier": 10,
+      "reporting_min_interval": 0,
+      "reporting_max_interval": 3600,
+      "reporting_change": 1
+    },
+    {
+      "name": "pressure_reference",
+      "cluster_id": 1027,
+      "attribute_id": 1056,
+      "data_type": "float",
+      "manufacturer_specific": false,
+      "fallback_name": "Pressure reference",
+      "translation_key": "pressure_reference",
+      "device_class": "atmospheric_pressure",
+      "unit": "hPa",
+      "min_value": 800,
+      "max_value": 1100,
+      "step": 0.5
+    },
+    {
+      "name": "sensor_uptime",
+      "cluster_id": 1027,
+      "attribute_id": 1057,
+      "data_type": "uint32",
+      "access": "r",
+      "manufacturer_specific": false,
+      "fallback_name": "Sensor uptime",
+      "translation_key": "sensor_uptime",
+      "unit": "h",
+      "min_value": 0,
+      "max_value": 100000
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "manufacturer": "EfektaLab",
+  "model": "EFEKTA_DigiBaro",
+  "attributes": [
+    {
+      "name": "basic_data",
+      "cluster_id": 1,
+      "attribute_id": 61445,
+      "data_type": "uint8",
+      "manufacturer_code": 4447,
+      "entity_kind": "enum",
+      "fallback_name": "Display data",
+      "translation_key": "basic_data",
+      "enum_values": {"TH": 1, "Barometer": 0}
+    },
+    {
+      "name": "sensitivity",
+      "cluster_id": 64704,
+      "attribute_id": 268,
+      "data_type": "enum8",
+      "manufacturer_code": 4447,
+      "entity_kind": "enum",
+      "enum_class": "SensitivityLevel",
+      "fallback_name": "Sensitivity",
+      "translation_key": "sensitivity",
+      "enum_values": {"Low": 1, "Medium": 2, "High": 3}
+    },
+    {
+      "name": "work_state",
+      "cluster_id": 64704,
+      "attribute_id": 269,
+      "data_type": "enum8",
+      "access": "rp",
+      "manufacturer_code": 4447,
+      "entity_kind": "enum",
+      "fallback_name": "Work state",
+      "translation_key": "work_state",
+      "enum_values": {"idle": 0, "measuring": 1, "on": 2}
+    }
+  ]
+}
